@@ -1,11 +1,11 @@
-"""CadetDay - local, single-user classroom demo."""
+"""KapSync - local, single-user classroom demo."""
 import uuid, datetime, os, sys, sqlite3, json, webbrowser, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = Path(__file__).resolve().parent
 MYSQL = '--mysql' in sys.argv
-DAY = '2026-07-15'
+from urllib.parse import urlsplit, parse_qs
 
 def connect():
     if MYSQL:
@@ -29,20 +29,20 @@ def run(db,sql,args=()):
     cur.close()
     return result
 
-def snapshot(db):
-    people = run(db,'''SELECT c.cid,first_name,grade,title,status,
-        (SELECT COUNT(*) FROM duty d WHERE d.cid=c.cid AND d.duty_day<m.duty_day) AS turns
-        FROM cadet c JOIN house USING(hid) JOIN muster m ON c.cid=m.cid
-        WHERE m.duty_day=? ORDER BY c.cid''',(DAY,))
-    jobs = run(db,'SELECT task,cid FROM duty WHERE duty_day=? ORDER BY task',(DAY,))
+def snapshot(db, date):
+    people = run(db,'''SELECT c.cid,first_name,grade,title,COALESCE(m.status,'Unmarked') AS status,
+        (SELECT COUNT(*) FROM duty d WHERE d.cid=c.cid AND d.duty_day<?) AS turns
+        FROM cadet c JOIN house USING(hid) LEFT JOIN muster m ON c.cid=m.cid
+        AND m.duty_day=? ORDER BY c.cid''',(date,date))
+    jobs = run(db,'SELECT task,cid FROM duty WHERE duty_day=? ORDER BY task',(date,))
     awards = run(db,'''SELECT title,award,honour.division,report_id FROM honour
         JOIN house USING(hid) ORDER BY report_id,award,honour.division''')
     entries = run(db,'SELECT * FROM planner ORDER BY due_day,details,entry_id')
     for row in entries:
         row['due_day'] = str(row['due_day'])
-    return dict(entries=entries,people=people,jobs=jobs,awards=awards,engine='MySQL' if MYSQL else 'SQLite')
+    return dict(date=date,entries=entries,people=people,jobs=jobs,awards=awards,engine='MySQL' if MYSQL else 'SQLite')
 
-def change(db,data):
+def change(db,data,date):
     cid = int(data['cid'])
     if data['action']=='add':
         category = data['category']
@@ -66,16 +66,33 @@ def change(db,data):
         else:
             run(db,'UPDATE planner SET done=? WHERE cid=? AND entry_id=?',
                 (int(data['action']=='finish'),)+args)
-    elif data['action']=='status' and data['value'] in ('Present','Away','Event'):
-        if not run(db,'SELECT cid FROM muster WHERE duty_day=? AND cid=?',(DAY,cid)):
+    elif data['action']=='status' and data['value'] in ('Present','Away','Event','Unmarked'):
+        if not run(db,'SELECT cid FROM cadet WHERE cid=?',(cid,)):
             raise ValueError()
-        run(db,'UPDATE muster SET status=? WHERE duty_day=? AND cid=?',(data['value'],DAY,cid))
-    elif data['action']=='assign':
+        if run(db,'SELECT cid FROM muster WHERE duty_day=? AND cid=?',(date,cid)):
+            if data['value']=='Unmarked':
+                if run(db,'SELECT cid FROM duty WHERE duty_day=? AND cid=?',(date,cid)):
+                    raise ValueError()
+                run(db,'DELETE FROM muster WHERE duty_day=? AND cid=?',(date,cid))
+            else:
+                run(db,'UPDATE muster SET status=? WHERE duty_day=? AND cid=?',(data['value'],date,cid))
+        elif data['value']!='Unmarked':
+            run(db,'INSERT INTO muster VALUES (?,?,?)',(date,cid,data['value']))
+    elif data['action']=='release':
+        run(db,'DELETE FROM duty WHERE duty_day=? AND task=? AND cid=?',(date,data['value'],cid))
+    elif data['action'] in ('assign','create'):
         eligible = run(db,"""SELECT cid FROM muster WHERE duty_day=? AND status='Present'
-            AND cid=? AND cid NOT IN (SELECT cid FROM duty WHERE duty_day=?)""",(DAY,cid,DAY))
-        if not eligible or not run(db,'SELECT task FROM duty WHERE duty_day=? AND task=?',(DAY,data['value'])):
+            AND cid=? AND cid NOT IN (SELECT cid FROM duty WHERE duty_day=?)""",(date,cid,date))
+        task=data['value'].strip()
+        existing=run(db,'SELECT cid FROM duty WHERE duty_day=? AND LOWER(task)=LOWER(?)',(date,task))
+        if not eligible or not 1<=len(task)<=35:
             raise ValueError()
-        run(db,'UPDATE duty SET cid=? WHERE duty_day=? AND task=?',(cid,DAY,data['value']))
+        if data['action']=='create' and not existing:
+            run(db,'INSERT INTO duty VALUES (?,?,?)',(date,task,cid))
+        elif data['action']=='assign' and existing:
+            run(db,'UPDATE duty SET cid=? WHERE duty_day=? AND task=?',(cid,date,task))
+        else:
+            raise ValueError()
     else:
         raise ValueError()
 
@@ -90,12 +107,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=='/':
             return self.reply((ROOT/'index.html').read_bytes(),'text/html')
-        if self.path!='/api':
+        if urlsplit(self.path).path!='/api':
             return self.send_error(404)
         self.api(None)
 
     def do_POST(self):
-        if self.path!='/api' or self.headers.get('Origin')!=url or self.headers.get('Content-Type')!='application/json':
+        if urlsplit(self.path).path!='/api' or self.headers.get('Origin')!=url or self.headers.get('Content-Type')!='application/json':
             return self.send_error(403)
         try:
             data=json.loads(self.rfile.read(min(2048,int(self.headers['Content-Length']))))
@@ -107,14 +124,18 @@ class Handler(BaseHTTPRequestHandler):
     def api(self,data):
         db=connect()
         try:
+            raw=parse_qs(urlsplit(self.path).query)['date'][0]
+            date=datetime.date.fromisoformat(raw).isoformat()
+            if date!=raw or date<'1000-01-01':
+                raise ValueError()
             if data is not None:
-                change(db,data)
-            body=json.dumps(snapshot(db)).encode()
+                change(db,data,date)
+            body=json.dumps(snapshot(db,date)).encode()
             db.commit()
             self.reply(body)
         except (ValueError,KeyError,TypeError):
             db.rollback()
-            self.reply(b'{"error":"Check the entry or cadet availability and try again."}',code=409)
+            self.reply(b'{"error":"Check the date, task name and availability. Release an assigned duty before clearing attendance."}',code=409)
         finally:
             db.close()
 
@@ -126,11 +147,11 @@ if __name__=='__main__':
         if os.getenv('MYSQL_UNIX_PORT'):
             config['unix_socket']=os.environ['MYSQL_UNIX_PORT']
     db=connect()
-    snapshot(db)
+    snapshot(db,datetime.date.today().isoformat())
     db.close()
     server=HTTPServer(('127.0.0.1',0),Handler)
     url='http://127.0.0.1:'+str(server.server_port)
-    print('CadetDay',url,' | Ctrl+C to stop',flush=True)
+    print('KapSync',url,' | Ctrl+C to stop',flush=True)
     if '--no-browser' not in sys.argv:
         threading.Timer(.4,webbrowser.open,args=(url,)).start()
     try:
