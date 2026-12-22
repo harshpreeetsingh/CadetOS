@@ -1,5 +1,5 @@
-CREATE DATABASE cadetos_xii;
-USE cadetos_xii;
+CREATE DATABASE cadetday_xii;
+USE cadetday_xii;
 
 CREATE TABLE house (
   hid INT PRIMARY KEY,
@@ -73,3 +73,23 @@ INSERT INTO duty VALUES
 ('2026-07-14','Sports kit',107),('2026-07-14','Prep room',108),
 ('2026-07-15','Mess register',101),('2026-07-15','Library desk',106),
 ('2026-07-15','Sports kit',103),('2026-07-15','Prep room',104);
+
+-- Personal planner. A kit entry stays open until returned.
+CREATE TABLE planner (
+  entry_id VARCHAR(32) PRIMARY KEY,
+  cid INT NOT NULL,
+  due_day DATE NOT NULL,
+  category VARCHAR(12) NOT NULL CHECK (category IN ('Prep','Kit','Training')),
+  details VARCHAR(80) NOT NULL,
+  minutes INT NOT NULL CHECK (minutes BETWEEN 0 AND 600),
+  done INT NOT NULL CHECK (done IN (0,1)),
+  FOREIGN KEY (cid) REFERENCES cadet(cid)
+);
+INSERT INTO planner VALUES
+('a',101,'2026-07-15','Prep','Physics - revise ray diagrams',35,0),
+('b',101,'2026-07-15','Training','Hockey practice',50,1),
+('c',101,'2026-07-14','Kit','Return hockey stick 07',0,0),
+('d',101,'2026-07-16','Prep','Maths - integration worksheet',45,0),
+('e',101,'2026-07-15','Prep','English - reading notes',20,1),
+('f',109,'2026-07-15','Training','Cross-country practice',30,0),
+('g',109,'2026-07-16','Kit','Return bib 14',0,0);

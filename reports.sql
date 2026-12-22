@@ -1,4 +1,4 @@
-USE cadetos_xii;
+USE cadetday_xii;
 
 -- 1. Senior pool with house names
 SELECT cid,first_name,grade,title FROM cadet JOIN house USING(hid) ORDER BY cid;
@@ -47,3 +47,14 @@ START TRANSACTION;
 UPDATE duty SET cid=109 WHERE duty_day='2026-07-15' AND task='Mess register';
 SELECT task,first_name FROM duty JOIN cadet USING(cid) WHERE duty_day='2026-07-15' ORDER BY task;
 ROLLBACK;
+
+-- 13. Overdue equipment
+SELECT first_name,details,due_day FROM planner JOIN cadet USING(cid)
+WHERE category='Kit' AND done=0 AND due_day<'2026-07-15';
+
+-- 14. Time spent on completed sessions
+SELECT category,SUM(minutes) AS logged_minutes FROM planner
+WHERE cid=101 AND done=1 GROUP BY category ORDER BY category;
+
+-- 15. Open work in date order
+SELECT due_day,details FROM planner WHERE cid=101 AND done=0 ORDER BY due_day,entry_id;

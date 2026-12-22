@@ -1,14 +1,16 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CadetOS · Kapurthala</title>
+<title>CadetDay | Prep, training, kit and house duties</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f3ec;color:#192f28;font:15px system-ui}header{background:#13382e;color:white}main,.bar{width:min(1100px,92%);margin:auto}.bar,nav,.line,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.bar{padding:20px 0;justify-content:space-between}.brand{font-size:24px;font-weight:800;letter-spacing:-1px}.brand span{color:#e6c67e}small,.tag{font:bold 11px monospace;letter-spacing:1px;text-transform:uppercase}nav{gap:4px}button,select,input{font:inherit;color:inherit;cursor:pointer;border:1px solid #ccd3c9;padding:10px 14px;border-radius:7px;background:white}button{font-weight:600;background:#184d3c;color:white;border:none}nav button{background:transparent;color:#d2e1d9}nav .active{background:#f0d58d;color:#13382e}button:hover{filter:brightness(1.12)}main{padding:34px 0}h1{font: bold clamp(32px,5vw,52px) Georgia;margin:9px 0}p{line-height:1.55;color:#53655b;margin:8px 0 20px}.line{justify-content:space-between}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}article,.panel{background:white;border:1px solid #dce0d6;border-radius:12px;padding:22px}article b{display:block;font-size:34px;margin-top:7px}.warn{background:#ffedcf;color:#813709}.grid{display:grid;grid-template-columns:1.7fr 1fr;gap:18px}h2{margin:0 0 14px;font-size:20px}.row{padding:16px 0;border-top:1px solid #e2e4de}.row>div:first-child{flex:1;min-width:130px}.row span{display:block;color:#627369;margin-top:5px;font-size:13px}.tag{padding:6px 8px;border-radius:5px;background:#e3f2e6;color:#236146}.bad{background:#ffead6;color:#923e10}a{color:#185d46}footer{margin:26px 0;color:#65766b;font-size:13px}dialog{border:0;border-radius:15px;max-width:min(440px,94%);color:inherit;padding:28px}dialog::backdrop{background:#09292099}dialog select{width:100%;margin:10px 0 22px}input{cursor:text;width:100%;margin-bottom:12px}#msg{color:#863804;font-weight:bold}progress{width:100%;accent-color:#36735b}button:disabled{opacity:.5}@media(max-width:750px){.grid,.stats{grid-template-columns:1fr 1fr}.grid{display:block}.panel{margin-bottom:12px}article{padding:15px}nav button{padding:9px;font-size:14px}}
+form{align-self:start}form input,form select{display:block;width:100%;margin:6px 0 16px}form button{width:100%}.remove{color:#845240;background:#f7f3ed}.banner{padding:18px 22px;background:#f4e6bf;margin-bottom:16px;border-radius:12px}.banner small{line-height:2}nav{flex-wrap:wrap}nav button{font-size:14px}select,input{max-width:100%}
 </style>
-<header><div class="bar"><div class="brand"><span>❯❯</span> CadetOS</div><nav><button>Duty board</button><button>Roll call</button><button>Honours</button></nav><small id="engine"></small></div></header>
-<main><small>Sainik School Kapurthala &nbsp; / &nbsp; Class XII project</small><div id="msg" role="status"></div><div id="view">Loading register…</div><footer>Independent classroom project · Fictional duty roster · Published results credited in Honours</footer></main>
+<header><div class="bar"><div class="brand"><span>❯❯</span> CadetDay</div><nav><button style="order:-1">My day</button><button>Duty board</button><button>Roll call</button><button>Honours</button></nav><small id="engine"></small></div></header>
+<main><small>Sainik School Kapurthala &nbsp; / &nbsp; Class XII project</small><div id="msg" role="status"></div><div id="view">Loading planner…</div><footer>Independent classroom project · Fictional cadet data · Published results credited in Honours</footer></main>
 <dialog id="pick"><h2 id="task"></h2><p>Available cadets, fewest previous duties first. Ties go by cadet number.</p><select id="choices" aria-label="Replacement"></select><div class="line"><button onclick="el('pick').close()">Cancel</button><button id="save">Assign duty</button></div></dialog>
 <script>
 const el=id=>document.getElementById(id), buttons=[...document.querySelectorAll('nav button')];
-let page=0,data,search='';
+buttons.push(buttons.shift());
+let page=3,data,search='';
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 buttons.forEach((b,i)=>b.onclick=()=>{page=i;search='';el('msg').textContent='';render()});
 async function load(change){
@@ -18,6 +20,41 @@ async function load(change){
  data=next;el('msg').textContent=change?'Saved to '+data.engine+' ✓':'';render()
  }catch(e){el('msg').textContent=e.message+' — reload the page to check the register.';if(data)render()}
 }
+let current=101, day='2026-07-15', filter='All';
+function planner(){
+ const p=data.people.find(x=>x.cid===current);
+ const all=data.entries.filter(x=>x.cid===current);
+ const job=data.jobs.find(j=>j.cid===current);
+ const open=all.filter(x=>!x.done&&x.due_day<=day);
+ const minutes=k=>all.filter(x=>x.category===k&&x.done&&x.due_day===day).reduce((n,x)=>n+x.minutes,0);
+ const num=all.filter(x=>x.category==='Kit'&&!x.done).length;
+ const options=data.people.map(x=>'<option value="'+x.cid+'" '+(current===x.cid?'selected':'')+'>'+esc(x.first_name)+' · '+esc(x.title)+' #'+x.cid+'</option>').join('');
+ const shown=all.filter(x=>filter==='All'||x.category===filter);
+ const rows=shown.map(x=>{
+ const late=!x.done&&x.due_day<day;
+ return '<div class="row"><div><small style="color:'+(late?'#a54214':'#497767')+'">'+esc(x.category)+' · '+(late?'Overdue · ':'')+esc(x.due_day)+'</small><div style="margin-top:5px;overflow-wrap:anywhere">'+(x.done?'✓ ':'')+esc(x.details)+'</div><span>'+(x.minutes?x.minutes+' min · ':'')+(x.done?(x.category==='Kit'?'Returned':'Done'):'Open')+'</span></div><button data-id="'+esc(x.entry_id)+'" data-action="'+(x.done?'reopen':'finish')+'">'+(x.done?'Undo':x.category==='Kit'?'Return':'Done')+'</button><button class="remove" data-id="'+esc(x.entry_id)+'" data-action="remove" aria-label="Remove '+esc(x.details)+'">×</button></div>'
+ }).join('');
+ return '<div class="line"><h1>'+esc(p.first_name)+'’s day</h1><select aria-label="Cadet" id="who">'+options+'</select></div>'+
+ '<div class="line"><b>Class '+p.grade+' · '+esc(p.title)+' House</b><label>Review date <input aria-label="Review date" style="width:auto;margin:0" type="date" id="review" value="'+day+'"></label></div>'+
+ '<div class="stats">'+[['Due or overdue',open.length],['Prep · min',minutes('Prep')],['Training · min',minutes('Training')],['Kit on loan',num]].map(([k,v])=>'<article><small>'+k+'</small><b>'+v+'</b></article>').join('')+'</div>'+
+ (day==='2026-07-15'?'<div class="line banner"><div><small>Evening duty</small><br>'+(job?esc(job.task)+(p.status==='Present'?' · Assigned':' · Cover needed'):'No duty assigned')+'</div><button onclick="buttons[0].click()">View duties →</button></div>':'<p>The sample duty roster covers 15 July 2026 only.</p>')+
+ '<div class="grid"><section class="panel"><div class="line"><h2>Planner</h2><select id="filter" aria-label="Filter">'+['All','Prep','Training','Kit'].map(k=>'<option '+(filter===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><p>All dates · Earliest first</p>'+ (rows||'No entries here yet.')+'</section>'+
+ '<form class="panel" id="entry"><h2>Add to planner</h2><label>Activity<select id="kind"><option>Prep</option><option>Training</option><option>Kit</option></select></label><label>Task or item<input required maxlength="80" id="details" placeholder="e.g. Return hockey stick 07"></label><label>Session or return date<input required type="date" id="due" value="'+day+'"></label><label id="duration">Minutes<input id="mins" type="number" min="1" max="600" required value="30"></label><button>Add entry</button></form></div>'
+}
+function wire(){
+ el('who').onchange=e=>{current=+e.target.value;filter='All';render()};
+ el('review').onchange=e=>{if(e.target.value){day=e.target.value;render()}};
+ el('filter').onchange=e=>{filter=e.target.value;render()};
+ el('kind').onchange=()=>{el('duration').hidden=el('mins').disabled=el('kind').value==='Kit'};
+ el('entry').onsubmit=e=>{
+ e.preventDefault();filter='All';
+ load({action:'add',cid:current,category:el('kind').value,day:el('due').value,value:el('details').value,minutes:el('mins').value})
+ };
+ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
+ if(b.dataset.action!=='remove'||confirm('Remove this planner entry?'))load({action:b.dataset.action,cid:current,value:b.dataset.id})
+ })
+}
+
 function render(){
  const {people,jobs,awards}=data;
  el('engine').textContent=data.engine+' • Local';
@@ -27,7 +64,7 @@ function render(){
  const count=s=>people.filter(p=>p.status===s).length;
  const stats=[['Present',count('Present')],['At event',count('Event')],['Away',count('Away')],['Duty clashes',conflicts]];
  let html='<h1>'+['Evening duties','Roll call','House honours'][page]+'</h1>';
- if(page!==2)html+='<p>Wednesday, 15 July 2026 · Senior pool · Simulated school day</p><div class="stats">'+stats.map(([k,v],i)=>'<article class="'+(i===3&&v?'warn':'')+'"><small>'+k+'</small><b>'+v+'</b></article>').join('')+'</div>';
+ if(page<2)html+='<p>Wednesday, 15 July 2026 · Senior pool · Simulated school day</p><div class="stats">'+stats.map(([k,v],i)=>'<article class="'+(i===3&&v?'warn':'')+'"><small>'+k+'</small><b>'+v+'</b></article>').join('')+'</div>';
  if(page===0){
  html+='<div class="grid"><section class="panel"><h2>Duty register</h2>'+jobs.map((j,i)=>{
  const p=person(j.cid),bad=p.status!=='Present';
@@ -40,7 +77,8 @@ function render(){
  if(page===2){
  html+='<p>Ten results from two public reports in The Tribune. This is a partial archive.</p><div class="grid">'+[1,2].map(n=>'<section class="panel"><h2>'+(n===1?'Annual function':'Cross-country & kit layout')+'</h2>'+awards.filter(a=>a.report_id===n).map(a=>'<div class="row"><div><b>'+esc(a.award)+'</b><span>'+esc(a.division)+'</span></div>'+esc(a.title)+' House</div>').join('')+'<a target="_blank" rel="noopener" href="https://www.tribuneindia.com/news/jalandhar/'+(n===1?'kapurthala-sainik-school-annual-function-azad-motilal-house-overall-champs-561541/amp':'nalwa-tagore-patel-houses-emerge-winners-in-kapurthala-sainik-school-cross-country-race-568906')+'">Read report ↗</a></section>').join('')+'</div>'
  }
- el('view').innerHTML=html;
+ el('view').innerHTML=page===3?planner():html;
+ if(page===3)wire();
  if(page===1){
  const draw=()=>el('list').innerHTML=people.filter(p=>(p.first_name+' '+p.cid+' '+p.title).toLowerCase().includes(search.toLowerCase())).map(p=>'<div class="row"><div><b>'+esc(p.first_name)+'</b><span>#'+p.cid+' · Class '+p.grade+' · '+esc(p.title)+'</span></div><select aria-label="Status for '+esc(p.first_name)+'" onchange="load({action:\'status\',cid:'+p.cid+',value:this.value})">'+['Present','Event','Away'].map(s=>'<option '+(p.status===s?'selected':'')+'>'+s+'</option>').join('')+'</select></div>').join('')||'No matches';
  el('find').value=search;el('find').oninput=e=>{search=e.target.value;draw()};draw()

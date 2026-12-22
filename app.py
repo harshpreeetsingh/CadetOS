@@ -1,5 +1,5 @@
-"""CadetOS - local, single-user classroom demo."""
-import os, sys, sqlite3, json, webbrowser, threading
+"""CadetDay - local, single-user classroom demo."""
+import uuid, datetime, os, sys, sqlite3, json, webbrowser, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -14,7 +14,7 @@ def connect():
     db = sqlite3.connect(ROOT / 'demo.sqlite')
     db.execute('PRAGMA foreign_keys=ON')
     if not db.execute("SELECT name FROM sqlite_master WHERE name='cadet'").fetchone():
-        schema = (ROOT/'setup.sql').read_text().split('USE cadetos_xii;')[1]
+        schema = (ROOT/'setup.sql').read_text().split('USE cadetday_xii;')[1]
         db.executescript('BEGIN;'+schema+'COMMIT;')
     return db
 
@@ -37,11 +37,36 @@ def snapshot(db):
     jobs = run(db,'SELECT task,cid FROM duty WHERE duty_day=? ORDER BY task',(DAY,))
     awards = run(db,'''SELECT title,award,honour.division,report_id FROM honour
         JOIN house USING(hid) ORDER BY report_id,award,honour.division''')
-    return dict(people=people,jobs=jobs,awards=awards,engine='MySQL' if MYSQL else 'SQLite')
+    entries = run(db,'SELECT * FROM planner ORDER BY due_day,details,entry_id')
+    for row in entries:
+        row['due_day'] = str(row['due_day'])
+    return dict(entries=entries,people=people,jobs=jobs,awards=awards,engine='MySQL' if MYSQL else 'SQLite')
 
 def change(db,data):
     cid = int(data['cid'])
-    if data['action']=='status' and data['value'] in ('Present','Away','Event'):
+    if data['action']=='add':
+        category = data['category']
+        day = datetime.date.fromisoformat(data['day']).isoformat()
+        title = str(data['value']).strip()
+        minutes = 0 if category=='Kit' else int(data['minutes'])
+        if category not in ('Prep','Training','Kit') or not 1<=len(title)<=80:
+            raise ValueError()
+        if category!='Kit' and not 1<=minutes<=600:
+            raise ValueError()
+        if not run(db,'SELECT cid FROM cadet WHERE cid=?',(cid,)):
+            raise ValueError()
+        run(db,'INSERT INTO planner VALUES (?,?,?,?,?,?,0)',
+            (uuid.uuid4().hex,cid,day,category,title,minutes))
+    elif data['action'] in ('finish','reopen','remove'):
+        args=(cid,data['value'])
+        if not run(db,'SELECT cid FROM planner WHERE cid=? AND entry_id=?',args):
+            raise ValueError()
+        if data['action']=='remove':
+            run(db,'DELETE FROM planner WHERE cid=? AND entry_id=?',args)
+        else:
+            run(db,'UPDATE planner SET done=? WHERE cid=? AND entry_id=?',
+                (int(data['action']=='finish'),)+args)
+    elif data['action']=='status' and data['value'] in ('Present','Away','Event'):
         if not run(db,'SELECT cid FROM muster WHERE duty_day=? AND cid=?',(DAY,cid)):
             raise ValueError()
         run(db,'UPDATE muster SET status=? WHERE duty_day=? AND cid=?',(data['value'],DAY,cid))
@@ -89,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(body)
         except (ValueError,KeyError,TypeError):
             db.rollback()
-            self.reply(b'{"error":"Unavailable or already assigned. Refresh and try again."}',code=409)
+            self.reply(b'{"error":"Check the entry or cadet availability and try again."}',code=409)
         finally:
             db.close()
 
@@ -97,7 +122,7 @@ if __name__=='__main__':
     if MYSQL:
         from getpass import getpass
         config=dict(user=input('MySQL username: '),password=getpass('Password: '),
-                    database='cadetos_xii',host='localhost')
+                    database='cadetday_xii',host='localhost')
         if os.getenv('MYSQL_UNIX_PORT'):
             config['unix_socket']=os.environ['MYSQL_UNIX_PORT']
     db=connect()
@@ -105,7 +130,7 @@ if __name__=='__main__':
     db.close()
     server=HTTPServer(('127.0.0.1',0),Handler)
     url='http://127.0.0.1:'+str(server.server_port)
-    print('CadetOS',url,' | Ctrl+C to stop',flush=True)
+    print('CadetDay',url,' | Ctrl+C to stop',flush=True)
     if '--no-browser' not in sys.argv:
         threading.Timer(.4,webbrowser.open,args=(url,)).start()
     try:
