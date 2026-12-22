@@ -1,0 +1,112 @@
++-----+------------+-------+-------+
+| cid | first_name | grade | title |
++-----+------------+-------+-------+
+| 101 | Kabir      |    12 | Azad  |
+| 102 | Arjun      |    11 | Patel |
+| 103 | Fateh      |    12 | Tilak |
+| 104 | Veer       |    11 | Azad  |
+| 105 | Manav      |    12 | Patel |
+| 106 | Neel       |    11 | Tilak |
+| 107 | Angad      |    12 | Azad  |
+| 108 | Rohan      |    11 | Patel |
+| 109 | Dev        |    12 | Tilak |
+| 110 | Ishaan     |    11 | Azad  |
+| 111 | Yuvraj     |    12 | Patel |
+| 112 | Samar      |    11 | Tilak |
++-----+------------+-------+-------+
++-----+------------+
+| cid | first_name |
++-----+------------+
+| 107 | Angad      |
++-----+------------+
++------------+---------+-------+
+| duty_day   | status  | total |
++------------+---------+-------+
+| 2026-07-13 | Present |    12 |
+| 2026-07-14 | Present |    12 |
+| 2026-07-15 | Away    |     1 |
+| 2026-07-15 | Event   |     2 |
+| 2026-07-15 | Present |     9 |
++------------+---------+-------+
++------------+--------+
+| first_name | status |
++------------+--------+
+| Kabir      | Event  |
+| Rohan      | Event  |
+| Yuvraj     | Away   |
++------------+--------+
++---------------+------------+--------+
+| task          | first_name | status |
++---------------+------------+--------+
+| Mess register | Kabir      | Event  |
++---------------+------------+--------+
++-----+------------+-------+
+| cid | first_name | turns |
++-----+------------+-------+
+| 109 | Dev        |     0 |
+| 110 | Ishaan     |     0 |
+| 111 | Yuvraj     |     0 |
+| 112 | Samar      |     0 |
+| 102 | Arjun      |     1 |
+| 105 | Manav      |     1 |
+| 107 | Angad      |     1 |
+| 108 | Rohan      |     1 |
+| 101 | Kabir      |     2 |
+| 103 | Fateh      |     2 |
+| 104 | Veer       |     2 |
+| 106 | Neel       |     2 |
++-----+------------+-------+
++-----+-------+
+| cid | turns |
++-----+-------+
+| 101 |     2 |
+| 103 |     2 |
+| 104 |     2 |
+| 106 |     2 |
++-----+-------+
++-----+------------+----------------+
+| cid | first_name | previous_turns |
++-----+------------+----------------+
+| 109 | Dev        |              0 |
+| 110 | Ishaan     |              0 |
+| 112 | Samar      |              0 |
+| 102 | Arjun      |              1 |
+| 105 | Manav      |              1 |
+| 107 | Angad      |              1 |
++-----+------------+----------------+
++--------------------+----------+---------+
+| award              | division | title   |
++--------------------+----------+---------+
+| 9 km cross-country | Holding  | Nalwa   |
+| 9 km cross-country | Junior   | Tagore  |
+| 9 km cross-country | Senior   | Patel   |
+| Best house         | Holding  | Nalwa   |
+| Best house         | Junior   | Motilal |
+| Best house         | Senior   | Azad    |
+| Kit layout         | Holding  | Ranjit  |
+| Kit layout         | Junior   | Tagore  |
+| Kit layout         | Senior   | Tilak   |
+| Most NDA entrants  | Overall  | Tilak   |
++--------------------+----------+---------+
++--------+----------+
+| title  | mentions |
++--------+----------+
+| Nalwa  |        2 |
+| Tagore |        2 |
+| Tilak  |        2 |
++--------+----------+
++------------+------+
+| duty_day   | jobs |
++------------+------+
+| 2026-07-13 |    4 |
+| 2026-07-14 |    4 |
+| 2026-07-15 |    4 |
++------------+------+
++---------------+------------+
+| task          | first_name |
++---------------+------------+
+| Library desk  | Neel       |
+| Mess register | Dev        |
+| Prep room     | Veer       |
+| Sports kit    | Fateh      |
++---------------+------------+
