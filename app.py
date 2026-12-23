@@ -97,10 +97,23 @@ def change(db,data,date):
         raise ValueError()
 
 class Handler(BaseHTTPRequestHandler):
+    timeout=10
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if self.headers.get("Host") != "127.0.0.1:"+str(self.server.server_port):
+            self.send_error(403)
+            return False
+        return True
+
     def reply(self,body,mime='application/json',code=200):
         self.send_response(code)
         self.send_header('Content-Type',mime+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
         self.end_headers()
         self.wfile.write(body)
 
@@ -115,7 +128,10 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path!='/api' or self.headers.get('Origin')!=url or self.headers.get('Content-Type')!='application/json':
             return self.send_error(403)
         try:
-            data=json.loads(self.rfile.read(min(2048,int(self.headers['Content-Length']))))
+            length=int(self.headers['Content-Length'])
+            if not 0 < length <= 2048 or self.headers.get('Transfer-Encoding'):
+                return self.send_error(413)
+            data=json.loads(self.rfile.read(length))
             if not isinstance(data,dict): raise ValueError()
         except (ValueError,TypeError):
             return self.send_error(400)
@@ -133,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             body=json.dumps(snapshot(db,date)).encode()
             db.commit()
             self.reply(body)
-        except (ValueError,KeyError,TypeError):
+        except (ValueError,KeyError,TypeError,OverflowError):
             db.rollback()
             self.reply(b'{"error":"Check the date, task name and availability. Release an assigned duty before clearing attendance."}',code=409)
         finally:
